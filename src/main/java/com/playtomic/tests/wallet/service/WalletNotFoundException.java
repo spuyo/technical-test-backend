@@ -1,7 +1,10 @@
 package com.playtomic.tests.wallet.service;
 
+import lombok.Getter;
+
 import java.util.UUID;
 
+@Getter
 public class WalletNotFoundException extends RuntimeException {
 
     private final UUID walletId;
@@ -11,7 +14,4 @@ public class WalletNotFoundException extends RuntimeException {
         this.walletId = walletId;
     }
 
-    public UUID getWalletId() {
-        return walletId;
-    }
 }
