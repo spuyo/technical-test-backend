@@ -1,0 +1,217 @@
+{
+  "info": {
+    "_postman_id": "a7b8c9d0-1111-4222-8333-444455556666",
+    "name": "Wallets Service API",
+    "description": "Postman collection to manually verify the Wallets Service endpoints (GET /wallets/{walletId} and POST /wallets/{walletId}/top-ups) against the local Spring Boot application (port 8090) and Stripe simulator (port 11111).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "walletId",
+      "value": "00000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "topup-test-001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Get Wallet by ID (200 OK)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/wallets/{{walletId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallets",
+            "{{walletId}}"
+          ]
+        },
+        "description": "Retrieves wallet balance, currency, status, and timestamps for an existing wallet ID."
+      }
+    },
+    {
+      "name": "2. Get Wallet - Not Found (404 Not Found)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/wallets/99999999-9999-9999-9999-999999999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallets",
+            "99999999-9999-9999-9999-999999999999"
+          ]
+        },
+        "description": "Verifies RFC 7807 ProblemDetail 404 response when querying a non-existent wallet."
+      }
+    },
+    {
+      "name": "3. Top-Up Wallet (201 Created)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"creditCardNumber\": \"4242424242424242\",\n  \"amount\": 25.00\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallets/{{walletId}}/top-ups",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallets",
+            "{{walletId}}",
+            "top-ups"
+          ]
+        },
+        "description": "Charges 25.00 via Stripe simulator (>= 10.00 minimum) and credits the wallet balance."
+      }
+    },
+    {
+      "name": "4. Top-Up Wallet - Idempotent Retry (Same Idempotency-Key)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"creditCardNumber\": \"4242424242424242\",\n  \"amount\": 25.00\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallets/{{walletId}}/top-ups",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallets",
+            "{{walletId}}",
+            "top-ups"
+          ]
+        },
+        "description": "Replays the top-up request with the same Idempotency-Key. Returns the previously created transaction without charging Stripe again or crediting the balance twice."
+      }
+    },
+    {
+      "name": "5. Top-Up Wallet - Amount Below Stripe Minimum (< 10.00 -> 400 Bad Request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "topup-test-too-small-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"creditCardNumber\": \"4242424242424242\",\n  \"amount\": 5.00\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallets/{{walletId}}/top-ups",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallets",
+            "{{walletId}}",
+            "top-ups"
+          ]
+        },
+        "description": "Triggers Stripe simulator 422 Unprocessable Entity (charges < 10.00), mapped by StripeRestTemplateResponseErrorHandler and GlobalExceptionHandler to 400 Bad Request without mutating wallet balance."
+      }
+    },
+    {
+      "name": "6. Top-Up Wallet - Validation Error (Invalid Payload -> 400 Bad Request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "topup-test-invalid-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"creditCardNumber\": \"\",\n  \"amount\": 0.00\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallets/{{walletId}}/top-ups",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallets",
+            "{{walletId}}",
+            "top-ups"
+          ]
+        },
+        "description": "Verifies bean validation (@NotBlank creditCardNumber, @DecimalMin 0.01) mapped to ProblemDetail 400 Bad Request."
+      }
+    }
+  ]
+}
