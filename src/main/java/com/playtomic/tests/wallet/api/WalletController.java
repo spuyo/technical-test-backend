@@ -7,8 +7,7 @@ import com.playtomic.tests.wallet.service.WalletQueryService;
 import com.playtomic.tests.wallet.service.WalletTopUpService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -22,12 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+@Slf4j
 @Validated
 @RestController
 @RequestMapping("/wallets")
 public class WalletController {
-
-    private static final Logger log = LoggerFactory.getLogger(WalletController.class);
 
     private final WalletQueryService walletQueryService;
     private final WalletTopUpService walletTopUpService;

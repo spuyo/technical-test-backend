@@ -2,8 +2,7 @@ package com.playtomic.tests.wallet.config;
 
 import com.playtomic.tests.wallet.domain.Wallet;
 import com.playtomic.tests.wallet.repository.WalletRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,11 +10,10 @@ import org.springframework.context.annotation.Profile;
 
 import java.math.BigDecimal;
 
+@Slf4j
 @Configuration
 @Profile("develop")
 public class DevDataInitializer {
-
-    private static final Logger log = LoggerFactory.getLogger(DevDataInitializer.class);
 
     @Bean
     CommandLineRunner seedDefaultWallet(WalletRepository walletRepository) {

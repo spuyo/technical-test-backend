@@ -8,6 +8,6 @@ import java.math.BigDecimal;
 
 public record TopUpRequest(
         @NotBlank String creditCardNumber,
-        @NotNull @DecimalMin(value = "0.01", inclusive = true) BigDecimal amount
+        @NotNull @DecimalMin(value = "0.01") BigDecimal amount
 ) {
 }
