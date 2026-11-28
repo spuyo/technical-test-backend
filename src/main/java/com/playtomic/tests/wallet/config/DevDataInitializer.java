@@ -18,10 +18,16 @@ public class DevDataInitializer {
     @Bean
     CommandLineRunner seedDefaultWallet(WalletRepository walletRepository) {
         return args -> {
-            if (walletRepository.count() == 0) {
+            long existingWallets = walletRepository.count();
+            if (existingWallets == 0) {
                 Wallet wallet = walletRepository.save(new Wallet("EUR", new BigDecimal("50.0000")));
                 log.info("Seeded sample wallet for develop profile: id={}, balance={} {}",
                         wallet.getId(), wallet.getBalance(), wallet.getCurrency());
+            } else {
+                walletRepository.findAll().stream().findFirst().ifPresent(existing ->
+                        log.info("Develop seed skipped ({} wallet(s) present). Sample wallet id={}, balance={} {}",
+                                existingWallets, existing.getId(), existing.getBalance(), existing.getCurrency())
+                );
             }
         };
     }
