@@ -25,7 +25,7 @@ public class WalletController {
     }
 
     @GetMapping("/{walletId}")
-    public ResponseEntity<WalletResponse> getWallet(@PathVariable UUID walletId) {
+    public ResponseEntity<WalletResponse> getWallet(@PathVariable("walletId") UUID walletId) {
         log.debug("Received GET /wallets/{}", walletId);
         WalletResponse response = walletQueryService.getWallet(walletId);
         log.debug("Returned wallet {} with status {}", response.id(), response.status());
