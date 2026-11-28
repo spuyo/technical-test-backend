@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -140,7 +140,7 @@ class WalletControllerTest {
         TopUpRequest request = new TopUpRequest("4111222233334444", new BigDecimal("30.00"));
 
         when(walletTopUpService.topUp(eq(walletId), eq("idem-003"), any(TopUpRequest.class)))
-                .thenThrow(new ObjectOptimisticLockingFailureException("Wallet", walletId));
+                .thenThrow(new OptimisticLockingFailureException("Wallet: "+walletId));
 
         mockMvc.perform(post("/wallets/{walletId}/top-ups", walletId)
                         .header("Idempotency-Key", "idem-003")
