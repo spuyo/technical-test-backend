@@ -4,18 +4,15 @@ import com.playtomic.tests.wallet.domain.TransactionStatus;
 import com.playtomic.tests.wallet.domain.TransactionType;
 import com.playtomic.tests.wallet.domain.Wallet;
 import com.playtomic.tests.wallet.domain.WalletTransaction;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.boot.test.autoconfigure.data.mongo.DataMongoTest;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,7 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@DataJpaTest
+@DataMongoTest
 @ActiveProfiles("test")
 class WalletRepositoryTest {
 
@@ -35,21 +32,18 @@ class WalletRepositoryTest {
     private WalletTransactionRepository transactionRepository;
 
     @Autowired
-    private PlatformTransactionManager transactionManager;
-
-    @Autowired
-    private EntityManager entityManager;
+    private MongoTemplate mongoTemplate;
 
     @Test
     void shouldPersistWalletAndTransaction() {
-        Wallet wallet = walletRepository.saveAndFlush(new Wallet("EUR", BigDecimal.ZERO));
+        Wallet wallet = walletRepository.save(new Wallet("EUR", BigDecimal.ZERO));
 
         BigDecimal before = wallet.getBalance();
         BigDecimal topUpAmount = new BigDecimal("25.00");
         wallet.credit(topUpAmount);
-        Wallet updated = walletRepository.saveAndFlush(wallet);
+        Wallet updated = walletRepository.save(wallet);
 
-        WalletTransaction tx = transactionRepository.saveAndFlush(
+        WalletTransaction tx = transactionRepository.save(
                 new WalletTransaction(
                         updated.getId(),
                         TransactionType.TOP_UP,
@@ -71,10 +65,10 @@ class WalletRepositoryTest {
 
     @Test
     void shouldFindTransactionsOrderedByCreatedAtDescForSpecificWallet() throws InterruptedException {
-        Wallet wallet = walletRepository.saveAndFlush(new Wallet("EUR", BigDecimal.ZERO));
-        Wallet otherWallet = walletRepository.saveAndFlush(new Wallet("EUR", BigDecimal.ZERO));
+        Wallet wallet = walletRepository.save(new Wallet("EUR", BigDecimal.ZERO));
+        Wallet otherWallet = walletRepository.save(new Wallet("EUR", BigDecimal.ZERO));
 
-        WalletTransaction first = transactionRepository.saveAndFlush(new WalletTransaction(
+        WalletTransaction first = transactionRepository.save(new WalletTransaction(
                 wallet.getId(),
                 TransactionType.TOP_UP,
                 TransactionStatus.COMPLETED,
@@ -87,7 +81,7 @@ class WalletRepositoryTest {
 
         Thread.sleep(10);
 
-        WalletTransaction second = transactionRepository.saveAndFlush(new WalletTransaction(
+        WalletTransaction second = transactionRepository.save(new WalletTransaction(
                 wallet.getId(),
                 TransactionType.TOP_UP,
                 TransactionStatus.COMPLETED,
@@ -98,7 +92,7 @@ class WalletRepositoryTest {
                 "key-2"
         ));
 
-        transactionRepository.saveAndFlush(new WalletTransaction(
+        transactionRepository.save(new WalletTransaction(
                 otherWallet.getId(),
                 TransactionType.TOP_UP,
                 TransactionStatus.COMPLETED,
@@ -119,9 +113,12 @@ class WalletRepositoryTest {
 
     @Test
     void shouldRejectDuplicateIdempotencyKeyAtDatabaseLevel() {
-        UUID walletId = walletRepository.saveAndFlush(new Wallet("EUR", BigDecimal.ZERO)).getId();
+        mongoTemplate.indexOps(WalletTransaction.class)
+                .ensureIndex(new Index().on("idempotency_key", Sort.Direction.ASC).unique());
 
-        transactionRepository.saveAndFlush(new WalletTransaction(
+        UUID walletId = walletRepository.save(new Wallet("EUR", BigDecimal.ZERO)).getId();
+
+        transactionRepository.save(new WalletTransaction(
                 walletId,
                 TransactionType.TOP_UP,
                 TransactionStatus.COMPLETED,
@@ -137,49 +134,29 @@ class WalletRepositoryTest {
                 TransactionType.TOP_UP,
                 TransactionStatus.COMPLETED,
                 new BigDecimal("15.00"),
+                BigDecimal.ZERO,
                 new BigDecimal("15.00"),
-                new BigDecimal("30.00"),
                 "pay_11",
                 "same-key"
         );
 
-        assertThatThrownBy(() -> transactionRepository.saveAndFlush(duplicate))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> transactionRepository.save(duplicate))
+                .isInstanceOf(DuplicateKeyException.class);
     }
 
     @Test
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void shouldDetectConcurrentModificationViaOptimisticLocking() {
-        TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
-        txTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        UUID walletId = walletRepository.save(new Wallet("EUR", new BigDecimal("10.00"))).getId();
 
-        UUID walletId = txTemplate.execute(status ->
-                walletRepository.saveAndFlush(new Wallet("EUR", new BigDecimal("10.00"))).getId()
-        );
-
-        Wallet firstLoad = txTemplate.execute(status ->
-                walletRepository.findById(walletId).orElseThrow()
-        );
-
-        Wallet secondLoad = txTemplate.execute(status ->
-                walletRepository.findById(walletId).orElseThrow()
-        );
+        Wallet firstLoad = walletRepository.findById(walletId).orElseThrow();
+        Wallet secondLoad = walletRepository.findById(walletId).orElseThrow();
 
         firstLoad.credit(new BigDecimal("5.00"));
-        txTemplate.executeWithoutResult(status -> {
-            walletRepository.save(firstLoad);
-        });
+        walletRepository.save(firstLoad);
 
         secondLoad.credit(new BigDecimal("8.00"));
 
-        assertThatThrownBy(() ->
-                txTemplate.executeWithoutResult(status -> {
-                    walletRepository.saveAndFlush(secondLoad);
-                })
-        ).isInstanceOfAny(
-                ObjectOptimisticLockingFailureException.class,
-                jakarta.persistence.OptimisticLockException.class
-        );
+        assertThatThrownBy(() -> walletRepository.save(secondLoad))
+                .isInstanceOf(OptimisticLockingFailureException.class);
     }
-
 }

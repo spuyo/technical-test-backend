@@ -1,55 +1,52 @@
 package com.playtomic.tests.wallet.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-@Entity
-@Table(name = "wallets")
+@Document(collection = "wallets")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Wallet {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "balance", nullable = false, precision = 19, scale = 4)
+    @Field(name = "balance", targetType = FieldType.DECIMAL128)
     private BigDecimal balance;
 
-    @Column(name = "currency", nullable = false, length = 3)
+    @Field(name = "currency")
     private String currency;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Field(name = "status")
     private WalletStatus status;
 
     @Version
-    @Column(name = "version", nullable = false)
+    @Field(name = "version")
     private Long version;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @CreatedDate
+    @Field(name = "created_at")
     private Instant createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @LastModifiedDate
+    @Field(name = "updated_at")
     private Instant updatedAt;
 
     public Wallet(String currency, BigDecimal initialBalance) {
+        this.id = UUID.randomUUID();
         this.currency = Objects.requireNonNull(currency, "currency must not be null").toUpperCase();
         BigDecimal safeBalance = Objects.requireNonNull(initialBalance, "initialBalance must not be null");
         if (safeBalance.compareTo(BigDecimal.ZERO) < 0) {

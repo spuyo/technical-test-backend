@@ -1,60 +1,53 @@
 package com.playtomic.tests.wallet.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-@Entity
-@Table(name = "wallet_transactions")
+@Document(collection = "wallet_transactions")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WalletTransaction {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "wallet_id", nullable = false, updatable = false)
+    @Field(name = "wallet_id")
     private UUID walletId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "type", nullable = false, length = 20, updatable = false)
+    @Field(name = "type")
     private TransactionType type;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Field(name = "status")
     private TransactionStatus status;
 
-    @Column(name = "amount", nullable = false, precision = 19, scale = 4, updatable = false)
+    @Field(name = "amount", targetType = FieldType.DECIMAL128)
     private BigDecimal amount;
 
-    @Column(name = "balance_before", nullable = false, precision = 19, scale = 4, updatable = false)
+    @Field(name = "balance_before", targetType = FieldType.DECIMAL128)
     private BigDecimal balanceBefore;
 
-    @Column(name = "balance_after", nullable = false, precision = 19, scale = 4, updatable = false)
+    @Field(name = "balance_after", targetType = FieldType.DECIMAL128)
     private BigDecimal balanceAfter;
 
-    @Column(name = "external_payment_id", length = 120)
+    @Field(name = "external_payment_id")
     private String externalPaymentId;
 
-    @Column(name = "idempotency_key", unique = true, length = 120)
+    @Indexed(unique = true, sparse = true)
+    @Field(name = "idempotency_key")
     private String idempotencyKey;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Field(name = "created_at")
     private Instant createdAt;
 
     public WalletTransaction(
@@ -67,6 +60,7 @@ public class WalletTransaction {
             String externalPaymentId,
             String idempotencyKey
     ) {
+        this.id = UUID.randomUUID();
         this.walletId = Objects.requireNonNull(walletId, "walletId must not be null");
         this.type = Objects.requireNonNull(type, "type must not be null");
         this.status = Objects.requireNonNull(status, "status must not be null");
