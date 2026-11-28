@@ -8,12 +8,12 @@ import com.playtomic.tests.wallet.domain.Wallet;
 import com.playtomic.tests.wallet.domain.WalletTransaction;
 import com.playtomic.tests.wallet.repository.WalletRepository;
 import com.playtomic.tests.wallet.repository.WalletTransactionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -42,11 +42,16 @@ class WalletTopUpIntegrationTest {
     @MockBean
     private StripeService stripeService;
 
+    @BeforeEach
+    void cleanDatabase() {
+        walletTransactionRepository.deleteAll();
+        walletRepository.deleteAll();
+    }
+
     @Test
-    @Transactional
     void shouldTopUpWalletAndRemainIdempotentOnRetry() {
         // Arrange
-        Wallet wallet = walletRepository.saveAndFlush(
+        Wallet wallet = walletRepository.save(
                 new Wallet("EUR", new BigDecimal("50.00"))
         );
         String idempotencyKey = "idem-" + UUID.randomUUID();
@@ -81,7 +86,7 @@ class WalletTopUpIntegrationTest {
     @Test
     void shouldNotMutateWalletBalanceWhenStripeFails() {
         // Arrange
-        Wallet wallet = walletRepository.saveAndFlush(
+        Wallet wallet = walletRepository.save(
                 new Wallet("EUR", new BigDecimal("50.00"))
         );
         BigDecimal topUpAmount = new BigDecimal("5.00");
